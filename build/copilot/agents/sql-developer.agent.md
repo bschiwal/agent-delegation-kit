@@ -1,7 +1,7 @@
 ---
 name: sql-developer
 description: 'Writes and tunes SQL: views, queries built on the views a database already has, performance rewrites proven to return the same rows, and plain-language explanations of existing SQL (grain, joins, what it returns, where it is slow). T-SQL by default - SQL Server, Azure SQL, Fabric Warehouse and SQL analytics endpoints - with output shaped for Power BI and Fabric. Read-only against databases: DDL is delivered as scripts, not run. Correctness review of SQL still goes to data-model-reviewer.'
-model: ['Claude Sonnet 5', 'GPT-6 Sol', 'Gemini 3.7 Flash']
+model: ['Claude Sonnet 5.5', 'GPT-6.1 Terra']
 tools: ['read', 'search', 'edit', 'execute']
 ---
 

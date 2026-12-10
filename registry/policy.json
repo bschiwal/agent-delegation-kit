@@ -3,98 +3,104 @@
   "_intent": "Roles are the stable abstraction. Agents name a role; the role names models. When the model catalogue changes you edit this file only - never the agents.",
 
   "principles": [
-    "Reviewing is where model quality pays for itself. Reasoning agents get the best Claude model, and cost is not a consideration there.",
+    "Reviewing is where model quality pays for itself. Review where a miss is costly, and deep reasoning, get the best Claude model. Plain code review gets Sonnet and escalates to Opus for a risky change.",
     "Producing, searching and summarising is where money leaks. Those roles get the cheapest model that can actually finish the job.",
-    "Cheap is measured, not assumed. See registry/models.json blended cost - Claude Sonnet 5 (3.60) undercuts GPT-5.4 (5.00), GPT-5.5 (10.00) and Gemini 3.5 Flash. Substituting a GPT model for Sonnet 5 can cost MORE.",
+    "Claude first when cost and capability are close. The owner prefers Claude output, so a Claude model leads any chain where it is near the cheapest capable option; the non-Claude alternative is the first fallback.",
+    "Cheap is measured, not assumed. See registry/models.json blended cost, and where you have billing data, route on that instead (registry/policy.local.json).",
     "Fewer tokens beats a cheaper model. Restricting tools, capping turns and demanding conclusions instead of transcripts saves more than any model swap.",
-    "Never pick a model that is dominated - worse AND pricier than an alternative. models.json flags these in notes."
+    "Never pick a model that is dominated - worse AND pricier than an alternative - or retired. models.json flags the first in notes and lists the second under retired."
   ],
 
   "cost_notes": [
-    "At list price, Claude Sonnet 5 ($2/$10) undercuts GPT-5.4, GPT-5.5 and GPT-5.6 Sol, and Claude Opus 5.5 undercuts Opus 5, GPT-5.5 and GPT-6 Astra - so swapping a Claude model for one of those can raise the bill.",
-    "Real billing can rank models differently from list price: a model that writes less or reads less context per task costs less in practice. Where you have billing data, supply measured figures through registry/policy.local.json and route on those.",
-    "Never pick a model that is both worse and pricier than an alternative - models.json flags the dominated ones."
+    "At list price, Claude Haiku 5.5 and GPT-6 Luna tie (blended 0.18), MAI Code 2 Flash is cheapest (0.09), and GPT-6.1 Terra (1.80) is half the price of Claude Sonnet 5.5 (3.60). Claude Opus 5.5 (7.20) is twice Sonnet 5.5 - keep it for review where a miss is costly, and deep reasoning.",
+    "Real billing can rank models differently from list price: a model that writes less or reads less context per task costs less in practice. Where you have billing data, supply observed relative cost multipliers through registry/policy.local.json and route on those.",
+    "Plain code review runs on Sonnet 5.5. Escalate a review to Opus 5.5 when the change is risky and the Sonnet review looks suspiciously clean or misses something.",
+    "Never pick a model that is both worse and pricier than an alternative, or one listed as retired in models.json."
   ],
 
   "roles": {
     "review": {
-      "intent": "Correctness, security and architecture review. Judgement work where a missed bug costs more than the tokens.",
-      "cost_posture": "quality-first",
-      "claude": { "model": "opus", "effort": "high" },
-      "copilot": ["Claude Opus 5.5", "Claude Opus 5", "Claude Opus 4.8", "GPT-6 Astra"],
-      "rationale": "Opus 5.5 shares the top merit score in the catalogue at a lower price than Opus 5, and the owner prefers Claude reasoning and output. GPT-6 Astra is the only non-Claude fallback rated equal on merit, so it sits last as an availability backstop rather than a cost saving - it costs 2x Opus 5."
+      "intent": "Correctness and behaviour review of an ordinary code change. Judgement work, but bounded: the reviewer reads a diff, not a design.",
+      "cost_posture": "balanced",
+      "claude": { "model": "sonnet", "effort": "high" },
+      "copilot": ["Claude Sonnet 5.5", "GPT-6.1 Terra"],
+      "rationale": "Sonnet 5.5 catches the logic and behaviour bugs plain code review is for, at about half the cost of Opus 5.5. Escalate to Opus (pass model: opus, or pick it in the Copilot picker) when a Sonnet review of a risky change looks suspiciously clean or misses something. GPT-6.1 Terra is the non-Claude fallback at half Sonnet's list price."
     },
     "review-critical": {
       "intent": "Review where a miss is costly: numbers that reach a client or decision-maker, security-sensitive changes.",
       "cost_posture": "quality-first",
       "claude": { "model": "opus", "effort": "high" },
-      "copilot": ["Claude Opus 5.5", "Claude Opus 5", "Claude Opus 4.8", "GPT-6 Astra"],
-      "rationale": "Identical to review by default. It exists as a separate tier so a cost-constrained preset can keep a strong model on the reviews where a miss is expensive (data-model-reviewer, security-reviewer) while moving routine code review to a cheaper model."
+      "copilot": ["Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-6.1 Sol"],
+      "rationale": "data-model-reviewer and security-reviewer. Opus 5.5 shares the top merit score in the catalogue, and a missed wrong number or security hole costs more than the tokens. Sonnet 5.5 is the first fallback, GPT-6.1 Sol the non-Claude backstop."
     },
     "deep-reasoning": {
-      "intent": "Planning, architecture design, tricky debugging, ambiguous tradeoffs.",
+      "intent": "Architecture design, tricky debugging, ambiguous tradeoffs.",
       "cost_posture": "quality-first",
       "claude": { "model": "opus", "effort": "high" },
-      "copilot": ["Claude Opus 5.5", "Claude Opus 5", "GPT-6 Sol"],
-      "rationale": "A bad plan is paid for by every downstream agent, so this is the wrong place to economise. GPT-6 Sol is the best-value non-Claude fallback at merit 4.5 - half the price of GPT-5.6 Sol."
+      "copilot": ["Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-6.1 Sol"],
+      "rationale": "A bad design is paid for by every downstream agent, so this is the wrong place to economise. Same chain as review-critical."
     },
     "triage": {
-      "intent": "Front door for a request: classify it, route each part to a specialist agent, sequence the handoffs, merge the results.",
+      "intent": "Front door for a request: classify it, plan the steps, route each part to a specialist agent, sequence the handoffs, merge the results.",
       "cost_posture": "balanced",
       "claude": { "model": "sonnet", "effort": "medium" },
-      "copilot": ["Claude Sonnet 5", "GPT-6 Sol", "Gemini 3.7 Flash"],
-      "rationale": "Triage sits in front of every request, so it runs far more often than any specialist - putting it on Opus would make the front door the biggest line item. Routing is judgement, but shallow judgement: the deep reasoning is pushed down to the Opus agents it calls. Sonnet 5 is the cheapest model that routes reliably."
+      "copilot": ["Claude Sonnet 5.5", "GPT-6.1 Terra"],
+      "rationale": "Triage sits in front of every request, so it runs far more often than any specialist - putting it on Opus would make the front door the biggest line item. Routing and planning are judgement, but shallow judgement: the deep reasoning is pushed down to the Opus agents it calls."
     },
     "implement": {
       "intent": "Write real code against a clear spec. Needs competence, not brilliance.",
       "cost_posture": "balanced",
       "claude": { "model": "sonnet", "effort": "medium" },
-      "copilot": ["Claude Sonnet 5", "GPT-6 Sol", "Gemini 3.7 Flash"],
-      "rationale": "Sonnet 5 leads by owner preference for Claude output. On the numbers GPT-6 Sol now edges it (merit 4.5 vs 4.0 at the same blended 3.60), so it is the first fallback and the pick for anyone who does not share that preference; GPT-5.3-Codex dropped out because GPT-6 Sol beats it on merit and price. If a workplace policy forbids Sonnet by name regardless of price, reorder to Gemini 3.7 Flash first - see docs/routing.md."
+      "copilot": ["Claude Sonnet 5.5", "GPT-6.1 Terra"],
+      "rationale": "Sonnet 5.5 leads by owner preference for Claude output. GPT-6.1 Terra is half its list price at a lower merit (4.0 vs 4.5), so it is the first fallback and the pick for anyone who does not share that preference. If a workplace policy reserves Anthropic models, reorder to Terra first - see docs/routing.md."
     },
     "bulk-edit": {
       "intent": "Mechanical, verifiable changes - renames, import fixes, formatting, codemods, boilerplate.",
       "cost_posture": "cheapest-viable",
       "claude": { "model": "haiku", "effort": "low" },
-      "copilot": ["GPT-6 Luna", "MAI-Code-1.1-Flash", "Gemini 3.7 Flash"],
-      "rationale": "The work is checkable by tests or by eye, so model judgement barely matters. GPT-6 Luna is the new price floor (blended 0.18) at higher merit than the code-tuned MAI-Code-1.1-Flash (0.40), which is second."
+      "copilot": ["Claude Haiku 5.5", "MAI Code 2 Flash", "GPT-6 Luna"],
+      "rationale": "The work is checkable by tests or by eye, so model judgement barely matters. Haiku 5.5 leads by Claude preference at the same blended cost as GPT-6 Luna; the code-tuned MAI Code 2 Flash is cheaper still and second."
     },
     "search": {
       "intent": "Locate code, trace usages, answer where-is questions. Read-only reconnaissance.",
       "cost_posture": "cheapest-viable",
       "claude": { "model": "haiku", "effort": "low" },
-      "copilot": ["GPT-6 Luna", "Gemini 3.7 Flash", "MAI-Code-1.1-Flash"],
-      "rationale": "Search burns input tokens by the bucket and needs almost no reasoning. Gemini 3.7 Flash is second for its large context when a sweep is genuinely wide."
+      "copilot": ["Claude Haiku 5.5", "MAI Code 2 Flash", "GPT-6 Luna"],
+      "rationale": "Search burns input tokens by the bucket and needs almost no reasoning."
     },
     "summarize": {
       "intent": "Condense logs, diffs, docs, meeting notes, test output into something a human or a premium agent can read.",
       "cost_posture": "cheapest-viable",
       "claude": { "model": "haiku", "effort": "low" },
-      "copilot": ["GPT-6 Luna", "GPT-5.6 Luna", "Gemini 3.7 Flash"],
+      "copilot": ["Claude Haiku 5.5", "MAI Code 2 Flash", "GPT-6 Luna"],
       "rationale": "Highest-leverage cheap role in the kit: a summarizer that compresses 50k tokens of logs to 500 before a premium agent reads them saves more than any model swap."
     },
     "write-prose": {
       "intent": "Docs, READMEs, commit messages, PR descriptions, changelogs.",
       "cost_posture": "cheapest-viable",
       "claude": { "model": "haiku", "effort": "low" },
-      "copilot": ["GPT-6 Luna", "Gemini 3.7 Flash", "Claude Haiku 4.5"],
-      "rationale": "Claude Haiku 4.5 is listed third for when Claude-style prose is worth 10x the GPT-6 Luna price."
+      "copilot": ["Claude Haiku 5.5", "MAI Code 2 Flash", "GPT-6 Luna"],
+      "rationale": "Claude-style prose now costs no more than GPT-6 Luna, so Haiku 5.5 leads."
     }
   },
 
   "workplace_overrides": {
-    "_note": "Applied by scripts/build.ps1 -Preset work. Use this to satisfy an employer policy without forking the agent definitions.",
+    "_note": "Applied by scripts/build.ps1 -Preset work. Use this to satisfy an employer policy without forking the agent definitions. A registry/policy.local.json profile of the same name overrides it.",
     "profiles": {
       "work": {
-        "description": "Employer asks that Anthropic models be reserved for work that needs them. Review and deep-reasoning keep Claude (that IS the need); producer roles and the high-volume triage front door move to non-Anthropic models even where Sonnet 5 would be cheaper. Claude stays last in those chains as a fallback.",
+        "description": "Employer asks that Anthropic models be reserved for work that needs them. Review-critical and deep-reasoning keep Claude (that IS the need); producer roles, plain review and the high-volume triage front door move to non-Anthropic models first. Claude stays last in those chains as a fallback.",
         "role_overrides": {
-          "triage": ["Gemini 3.7 Flash", "GPT-6 Sol", "Claude Sonnet 5"],
-          "implement": ["Gemini 3.7 Flash", "GPT-6 Sol", "Claude Sonnet 5"],
-          "write-prose": ["GPT-6 Luna", "Gemini 3.7 Flash"]
+          "review": ["GPT-6.1 Terra", "Claude Sonnet 5.5"],
+          "triage": ["GPT-6.1 Terra", "Claude Sonnet 5.5"],
+          "implement": ["GPT-6.1 Terra", "Claude Sonnet 5.5"],
+          "bulk-edit": ["MAI Code 2 Flash", "GPT-6 Luna", "Claude Haiku 5.5"],
+          "search": ["MAI Code 2 Flash", "GPT-6 Luna", "Claude Haiku 5.5"],
+          "summarize": ["GPT-6 Luna", "MAI Code 2 Flash", "Claude Haiku 5.5"],
+          "write-prose": ["GPT-6 Luna", "MAI Code 2 Flash", "Claude Haiku 5.5"]
         }
       },
       "personal": {
-        "description": "No policy constraint - route purely on measured cost and merit. This is the default.",
+        "description": "No policy constraint - route on cost and merit, Claude first where they are close. This is the default.",
         "role_overrides": {}
       }
     }

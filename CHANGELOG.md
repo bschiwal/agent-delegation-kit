@@ -29,7 +29,7 @@ how it got there, and what would justify reopening it.
 | Review coverage | Every non-trivial change is reviewed. Two exceptions, each named in the Skipped line: a rewrite proven equal to what it replaces over the whole grid, and position-or-size-only changes checked on a screenshot | "Review everything" since 2026-09-17. The exceptions were made case by case in two sessions, and were written down 2026-09-28. | A skipped review lets a wrong number through. |
 | Schema-unreachable validation | With the PBIR schema unreachable, `pbir-builder` reports **validation incomplete**, whatever the project's summary script does with the error | 2026-09-25: three structural errors passed an unreachable-schema validation and failed in Desktop. 2026-09-28: two sessions asked for the recurring error to stop failing `validate.py`. That is fine in the project's script (report it on its own line), but it must not turn "incomplete" into "passed". | - |
 | Fable | Only on a grant in the request or a Yes to one question. Enforced by `hooks/fable-gate.ps1` | 2026-09-22. | - |
-| Session length | One session per build pass. A checked Desktop save gate counts as a gate, and at the gate the orchestrator *asks* (`Hand off?`) rather than offering. `hooks/context-meter.ps1` tells the main session its context size on every user message, and to hand off above about 100k | Rule 2026-09-25, sharpened 2026-09-26, made a question 2026-09-27. The question was still skipped (a session ran through about five save gates), so 2026-09-28 added the hook, as this row said it would. | Sessions still run past 150k with the meter's advice in their transcript. Then the thresholds or the note's wording need a look. |
+| Session length | Hand off at a gate only when the user will be away over an hour (context over about 60k) or the context is over about 120k with a long pass ahead. At such a gate the orchestrator *asks* (`Hand off?`) rather than offering. `hooks/context-meter.ps1` tells the main session its context size and a price-weighted cost estimate on every user message | Rule 2026-09-25, sharpened 2026-09-26, made a question 2026-09-27. The question was still skipped (a session ran through about five save gates), so 2026-09-28 added the hook. 2026-12-08 narrowed *when* to hand off: carried context is a cache read at about 5% of the input price, while a new session re-writes what it loads at about 2x, so quick handoffs cost more than they saved. The ask-don't-offer part stands. | Sessions that met a condition ran on past 200k with the meter's advice in their transcript, or measured bills show short handoffs were cheaper after all. |
 | Work machine setup | A clone that only pulls, with its own `*.local.json` files, never copied from home. `"config_only_clone": true` makes the build stop if a committed file changed there. Lessons come home as reviews from `docs/feedback/local/` | 2026-10-01. The docs used to say to copy the `.local` files from home to work. New models come from the public catalogue refresh, so there is no local model catalogue (rejected 2026-10-01: work allows fewer models than the public list, not more). | A work model is missing from the public catalogue for longer than a refresh cycle. |
 | Copilot-only rules | Copilot sessions orchestrate through `triage-lead`, which edits small things itself and carries Copilot-only cost rules (grouped reviews, fresh fix runs, no waiting turns, usage line) in `IF:copilot` blocks. Conventions-first, lint-before-review and the SQL rules apply to both platforms | 2026-10-06: a Copilot SQL build cost about 35 runs. Rules that hold for any build moved to `delegation-core.md` the same day; the rest stayed Copilot-only. | Claude Code shows the same over-splitting; then move that rule into `delegation-core.md`. |
 | Default orchestrator in Claude Code | The main session, via the installed `claude-delegation.md` policy. Not `triage-lead` | 2026-09-18: `"agent": "triage-lead"` replaces the system prompt and drops MCP, skills and Opus. | Claude Code lets an agent-default session keep MCP and skills. |
@@ -37,16 +37,69 @@ how it got there, and what would justify reopening it.
 | Plan-only mode | A mode of both orchestrators. There is no separate router agent | 2026-09-18: `delegation-router` was removed because it duplicated `architect`. | - |
 | Test and replica queries | `TREATAS` or `SUMMARIZECOLUMNS`, never `CROSSJOIN` grids. Replicas use different mechanics from the measure under test | `CROSSJOIN` rule 2026-09-25; replica rule 2026-09-26. | - |
 
+## 2026-12-10 - Model routing refresh
+
+- **Retired models** (`registry/models.json`, `retired` list). GPT-5.6 Luna,
+  MAI-Code-1.1-Flash, Gemini 3.8 Flash, Gemini 4 Argon, Claude Sonnet 5 and GPT-5.6
+  Terra are out of every chain, substitution and generated doc. Replacements:
+  GPT-6 Luna, MAI Code 2 Flash, Claude Sonnet 5.5 and GPT-6.1 Terra.
+  `scripts/refresh-models.ps1` skips retired models even while GitHub's pricing
+  table still lists them. `scripts/build.ps1` warns when a chain names one and drops it.
+- **New Copilot chains** (`registry/policy.json`). `review`, `triage` and
+  `implement` lead with Claude Sonnet 5.5, then GPT-6.1 Terra. The cheap roles lead
+  with Claude Haiku 5.5, then MAI Code 2 Flash and GPT-6 Luna. `review-critical` and
+  `deep-reasoning` lead with Claude Opus 5.5, then Sonnet 5.5 and GPT-6.1 Sol.
+  Principle: Claude first when cost and capability are close. Gemini 4 Hydrogen is
+  trial-only, unscored and in no chain.
+- **Plain code review moved to Sonnet 5.5, with Opus escalation.** `review` runs on
+  Sonnet 5.5 (`sonnet` alias). A risky change whose Sonnet review looks suspiciously
+  clean, or misses something, is escalated to Opus 5.5. Opus stays on
+  `review-critical` and `deep-reasoning`. `templates/partials/delegation-core.md`
+  says the same.
+- **Claude Code alias IDs** (`models.json`, `claude_code_models`): haiku =
+  claude-haiku-5-5, sonnet = claude-sonnet-5-5, opus = claude-opus-5-5, fable =
+  claude-fable-5-2.
+- **Copilot main-chat delegation by name** (`docs/vscode-copilot-setup.md`, section 4).
+  VS Code's subagent docs say the main agent can delegate to a custom agent when
+  named, and on its own. Caveats: the subagent tool may need enabling in the tools
+  picker, and `disable-model-invocation: true` blocks it. Not verified: that
+  `templates/model-routing.instructions.md` (`applyTo: '**'`) loads into every chat
+  request. The docs do not say which model a Copilot subagent runs on.
+- **Docs.** README, AGENTS.md, `docs/routing.md` and `docs/availability.md` now use
+  the current models. Reports in `docs/vscode-copilot-setup.md` keep the models they
+  tested, marked as retired.
+
+## 2026-12-08 - Hand off by cost, not by size; finish stamp
+
+- **Hand-off rule** (`templates/claude-delegation.md`, "One session per build
+  pass"). The old rule handed off at every gate, a checked Desktop save
+  included, however small the follow-up. With prompt caching, carried context
+  is re-read at about 5% of the input price (Opus 5.5: $0.20 against $4 per
+  million), and a new session writes what it re-loads at about 2x. A handoff
+  pays only when turns left > 40 x re-loaded / dropped. The rule now hands off
+  when the user will be away over an hour (the cache expires and the whole
+  context is written again) or the context is over about 120k with a long pass
+  ahead. Short follow-ups stay in the session.
+- **Context meter** (`hooks/context-meter.ps1`). Adds a dollar estimate with
+  each token kind at its own price, from a per-model table in the script. The
+  raw total it already showed counts cache reads at full weight and made long
+  sessions look about ten times dearer than they were. Thresholds 100k/150k ->
+  120k/200k, with advice that names the hand-off conditions.
+- **Finish stamp** (`hooks/finish-time.ps1`, new, `Stop`). When a main-session
+  reply takes over a minute, shows the user the local finish time, the start
+  and the duration. The user bills model time and steps away during long
+  replies. Shown as a `systemMessage`, so it costs no model tokens.
+
 ## 2026-10-06 - Copilot: the picked agent runs on the picker
 
 Tested on a work machine in VS Code 1.139 (Copilot harness), reading the models
 from `~/.copilot/session-state`:
 
 - `triage-lead`, picked in the dropdown, ran on the **picker's** model
-  (Gemini 3.8 Flash) although its file named GPT-5.6 Terra, as a list and as a
+  (Gemini 3.8 Flash, since retired) although its file named GPT-5.6 Terra (since retired), as a list and as a
   single name. The picker does not change when an agent is picked.
 - Agents it called ran on **their own profiles**: `repo-scout` on GPT-6 Luna,
-  `pbir-builder` on GPT-5.6 Terra.
+  `pbir-builder` on GPT-5.6 Terra (since retired).
 
 `docs/vscode-copilot-setup.md` no longer says the agent's model is "already
 set": the user sets the picker to the picked agent's first model, avoids Auto,

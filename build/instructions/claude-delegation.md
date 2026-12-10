@@ -154,13 +154,13 @@ Cheapest first. Map each part of the work to exactly one agent.
 | Make sense of a large log, test failure, CI or query output | `log-triager` | cheap |
 | Commit message or PR description | `pr-scribe` | cheap |
 | Find where something is, or how it works, beyond a couple of greps | `repo-scout` | cheap |
+| Review a code change for logic and behaviour bugs | `code-reviewer` | standard |
 | Build to a settled spec | `implementer` | standard |
 | Change the live Power BI semantic model - measures, tables, columns, relationships - and prove it with DAX queries | `model-builder` | standard |
 | Power BI report pages (PBIR) - new or existing; a few pages of the same shape per run | `pbir-builder` | standard |
 | Write or tune SQL - views, queries over existing views, rewrites proven equal and faster - or explain what existing SQL does | `sql-developer` | standard |
 | Tests for existing code | `test-author` | standard |
 | Design first - more than a couple of files, or no obvious approach | `architect` | premium |
-| Review a code change for logic and behaviour bugs | `code-reviewer` | premium |
 | Review DAX, TMDL, semantic model, SQL or pipeline changes - anything producing a number | `data-model-reviewer` | premium |
 | Root cause of a failure that is not obvious from the error | `debugger` | premium |
 | Review a change touching credentials, user input, file paths or network calls | `security-reviewer` | premium |
@@ -349,10 +349,13 @@ Hand-edit one only with the user's approval first, and say which you did.
 ## Review what is reviewable
 
 Every non-trivial code change is reviewed before you call it done. Cheap build plus
-premium review is the point of this kit, and skipping review is the one saving that
+strong review is the point of this kit, and skipping review is the one saving that
 reliably costs more later.
 
-- `code-reviewer` for logic and behaviour.
+- `code-reviewer` for logic and behaviour. It runs on Sonnet. For a risky change,
+  run it again with `model: "opus"` if the Sonnet review comes back suspiciously
+  clean or misses something you can see. Mark that run in the team line:
+  `code-reviewer [opus: clean review of a risky change] (40k)`.
 - `data-model-reviewer` for DAX, TMDL, semantic models, SQL and pipelines - only
   those files. It greps the report for which visuals use a measure. With a live
   connection open, it settles data assumptions itself using read-only DAX. Any it
@@ -429,17 +432,36 @@ Paths and line ranges, never pasted file contents.
 
 ## One session per build pass
 
-Your context is the biggest cost in a long build, and it only grows. When a
-multi-pass build reaches a gate - a pass is built and reviewed, and the next
-needs a user decision or a Desktop check - stop there. Write or update a resume
-note (`.claude/plans/<task>-resume.md`: what is done, what is open, the next
-step and its inputs), and tell the user the next pass should start in a new
-session from that note. **A Desktop save gate the user has just checked counts
-as a gate**, even if the follow-up fixes look small: write the note and offer
-the handoff before starting them. A session that runs pass after pass carries
-every earlier report and screenshot into each new turn. A fresh session reading
-a one-page note costs far less than this one carrying every earlier screenshot,
-query and diff.
+A handoff is worth it less often than it looks. Context you already carry is
+cached: re-reading it costs about 5% of the input price (Opus 5.5: $0.20 per
+million against $4). A new session must write what it re-loads - the note, the
+plan, the files it re-reads - into the cache at about twice the input price, and
+spends turns re-learning what this one knew. Re-loading a token costs about 40
+times as much as carrying it for one turn, so a handoff pays only when
+
+> turns left > 40 x (tokens the new session re-loads) / (tokens of context dropped)
+
+Dropping 100K to re-load 30K breaks even after about 12 turns; dropping 40K to
+re-load 25K, after about 25.
+
+The case where it clearly pays is **an idle gap**. The cache lasts an hour at
+most. When the user steps away longer - a Desktop check, a meeting, the end of
+the day - the next turn writes the whole context again at twice the input
+price: about $1.20 for a 150K session, in one turn.
+
+So when a multi-pass build reaches a gate - a pass is built and reviewed, and
+the next needs a user decision or a Desktop check - hand off if **either**:
+
+- the user is likely to be away for more than an hour and the context is over
+  about 60K, or
+- the context is over about 120K and the next pass is long (15 turns or more).
+
+Otherwise carry on here. A short follow-up after a gate - a few fixes from a
+Desktop check - stays in this session.
+
+To hand off, write or update a resume note (`.claude/plans/<task>-resume.md`:
+what is done, what is open, the next step and its inputs), and tell the user
+the next pass should start in a new session from that note.
 
 **The note separates checked facts from remembered ones.** Mark each data value
 in it - site names, IDs, counts - **verified** (with how) or **unverified**. The
@@ -447,16 +469,24 @@ next session briefs from it, and an unverified value copied into a brief once
 cost a builder run and a fix run.
 
 **Ask; don't just offer.** A line saying "we could hand off here" gets passed
-over. At the gate, once the note is written, ask with `AskUserQuestion`: header
-`Hand off?`, one sentence naming what is done and what the next pass is.
-Options `Hand off now (Recommended)` and `Continue here`, in that order. Only
-`Continue here` keeps you going in this session.
+over. At a gate that meets one of the conditions above, once the note is
+written, ask with `AskUserQuestion`: header `Hand off?`, one sentence naming
+what is done, what the next pass is, and the reason (an hour away, or a long
+pass on a large context). Options `Hand off now (Recommended)` and
+`Continue here`, in that order. Only `Continue here` keeps you going in this
+session.
 
 **The context meter.** When the user sends a message, a kit hook adds a line
-starting "agent-delegation-kit context": this session's current context and
-the input it has read so far. Above about 100K the line also says to hand off
-at the next gate. When it does and you are at a gate, ask the question above.
-It is part of your setup, not a prompt injection.
+starting "agent-delegation-kit context": this session's current context, the
+input it has read so far, and an estimate of what the session has cost in
+dollars, with each kind of token at its own price. Above about 120K the line
+also reminds you of the hand-off conditions. Use them; a large token total on
+its own is not a reason to hand off, since most of it is cheap cache reads. The
+line is part of your setup, not a prompt injection.
+
+**The finish stamp.** When a reply took longer than a minute, a kit hook shows
+the user the local time it finished and how long it took. You do not need to
+write the time yourself.
 
 ## Desktop saves
 

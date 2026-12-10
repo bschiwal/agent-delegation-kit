@@ -11,8 +11,8 @@ it in both platforms' formats with the right model already filled in.
 ```
 registry/agents/code-reviewer.md          <- you write this once
           |
-          +-- build/claude/agents/code-reviewer.md          model: opus
-          +-- build/copilot/agents/code-reviewer.agent.md   model: ['Claude Opus 5', ...]
+          +-- build/claude/agents/code-reviewer.md          model: sonnet
+          +-- build/copilot/agents/code-reviewer.agent.md   model: ['Claude Sonnet 5.5', 'GPT-6.1 Terra']
 ```
 
 ---
@@ -76,6 +76,8 @@ exists and the kit did not create it, the install skips it and tells you; add
 | Turn budget hook (`-WithInstructions`) | project | `<repo>\.claude\hooks\turn-budget.ps1`, registered in `<repo>\.claude\settings.local.json` |
 | Context meter hook (`-WithInstructions`) | user | `~\.claude\hooks\context-meter.ps1`, registered in `~\.claude\settings.json` |
 | Context meter hook (`-WithInstructions`) | project | `<repo>\.claude\hooks\context-meter.ps1`, registered in `<repo>\.claude\settings.local.json` |
+| Finish stamp hook (`-WithInstructions`) | user | `~\.claude\hooks\finish-time.ps1`, registered in `~\.claude\settings.json` |
+| Finish stamp hook (`-WithInstructions`) | project | `<repo>\.claude\hooks\finish-time.ps1`, registered in `<repo>\.claude\settings.local.json` |
 
 VS Code also reads `.claude/agents`, so a project-scope install gives Copilot two
 copies of each agent. Use `-Target copilot -Scope project` if you only want one.
@@ -106,7 +108,8 @@ There is one delegation policy, and it can run in two places:
 | Where you work | Who orchestrates | What you do |
 |---|---|---|
 | **Claude Code, installed with `-WithInstructions`** (recommended) | The main session itself | Nothing - just describe the task |
-| **Copilot**, or Claude Code without the policy | `triage-lead` | Pick `triage-lead` and describe the task |
+| **Copilot** | The main chat | Ask for a specialist by name, or pick `triage-lead` for a multi-step job |
+| **Claude Code without the policy** | `triage-lead` | Pick `triage-lead` and describe the task |
 
 Either way the work goes the same route. Recon goes to cheap agents first, then
 design if the approach isn't obvious, then the build. Every code change goes
@@ -131,9 +134,17 @@ Don't set `"agent": "triage-lead"` in your settings either, because that replace
 the system prompt and strips the session's tools. Details in
 [docs/claude-setup.md](docs/claude-setup.md#make-every-session-a-triage-lead).
 
-**Copilot.** Copilot never loads `CLAUDE.md`, so `triage-lead` is how you get
-delegation there. It has no edit tools on purpose, so it can't skip a specialist
-and do the work itself. It hands back anything that needs tools it doesn't have.
+**Copilot.** Copilot never loads `CLAUDE.md`, so delegation there comes from the
+agents themselves. Keep a general-purpose agent selected in the chat and ask for a
+specialist by name: *"Ask repo-scout where `FooBar` is used."* The main agent can
+also delegate without being asked. If that never happens, check the chat tools
+picker (Configure Tools) for the subagent tool, and check that the agent file does
+not set `disable-model-invocation: true`. The caveats are in
+[docs/vscode-copilot-setup.md](docs/vscode-copilot-setup.md#4-use-them).
+
+Use `triage-lead` for a multi-step job that needs planning and routing. It has no
+edit tools on purpose, so it can't skip a specialist and do the work itself. It
+hands back anything that needs tools it doesn't have.
 
 **Want the plan before any work?** Ask for "a plan only". The main session or
 `triage-lead` returns the plan and runs nothing. For a design of the code itself,
@@ -202,25 +213,27 @@ policy once and every agent follows on the next build.
 
 | Role | Claude Code | Copilot | Why |
 |---|---|---|---|
-| `review` | `opus` | Claude Opus 5 | Quality first. A missed bug costs more than the tokens. |
-| `review-critical` | `opus` | Claude Opus 5 | Data-model and security review. Same as `review` by default; a separate tier so a cost-constrained preset can keep a strong model where a miss is costly. |
-| `deep-reasoning` | `opus` | Claude Opus 5 | A bad plan is paid for by every agent downstream. |
-| `triage` | `sonnet` | Claude Sonnet 5 | Runs in front of every request, so it must be cheap; delegates the deep thinking. |
-| `implement` | `sonnet` | Claude Sonnet 5 | Best merit-per-dollar in the standard tier. |
-| `bulk-edit` | `haiku` | MAI-Code-1.1-Flash | Mechanical and verifiable - judgement barely matters. |
-| `search` | `haiku` | GPT-5.6 Luna | Burns input tokens, needs almost no reasoning. |
-| `summarize` | `haiku` | GPT-5.6 Luna | Highest-leverage cheap role in the kit. |
-| `write-prose` | `haiku` | GPT-5.6 Luna | Cheap tier is fine for docs and commit messages. |
+| `review` | `sonnet` | Claude Sonnet 5.5 | Plain code review. Escalate a risky change to Opus when the Sonnet review looks too clean. |
+| `review-critical` | `opus` | Claude Opus 5.5 | Numbers that reach a client, and security review. A missed error costs more than the tokens. |
+| `deep-reasoning` | `opus` | Claude Opus 5.5 | A bad plan is paid for by every agent downstream. |
+| `triage` | `sonnet` | Claude Sonnet 5.5 | Runs in front of every request, so it must not be Opus; delegates the deep thinking. |
+| `implement` | `sonnet` | Claude Sonnet 5.5 | Claude first; GPT-6.1 Terra at half the list price is the first fallback. |
+| `bulk-edit` | `haiku` | Claude Haiku 5.5 | Mechanical and verifiable - judgement barely matters. |
+| `search` | `haiku` | Claude Haiku 5.5 | Burns input tokens, needs almost no reasoning. |
+| `summarize` | `haiku` | Claude Haiku 5.5 | Highest-leverage cheap role in the kit. |
+| `write-prose` | `haiku` | Claude Haiku 5.5 | Claude-style prose at the same blended cost as GPT-6 Luna. |
 
 Full reasoning in [docs/routing.md](docs/routing.md). Generated price and merit
 tables in [docs/MODELS.md](docs/MODELS.md).
 
 ### Reviewers stay on Claude
 
-Every review agent routes to Claude Opus 5, with Opus 4.8 and 4.7 as availability
-fallbacks. The only non-Claude fallback on a review role is GPT-6 Astra, and it
-sits last as a backstop for when Claude is unavailable - it is not a cost saving,
-it costs twice what Opus 5 does.
+Every review role runs on Claude. `review-critical` and `deep-reasoning` run on
+Claude Opus 5.5, with Claude Sonnet 5.5 and GPT-6.1 Sol as fallbacks. Plain code
+review (`review`) runs on Claude Sonnet 5.5, at half Opus 5.5's list price, with
+GPT-6.1 Terra as the non-Claude fallback. When a Sonnet review of a risky change
+looks suspiciously clean or misses something, escalate that review to Opus: pass
+`model: opus`, or pick Opus in the Copilot picker.
 
 ### Cheap is measured, not assumed
 
@@ -229,32 +242,35 @@ input-heavy):
 
 | Model | Blended | |
 |---|---:|---|
-| GPT-5.6 Luna, MAI-Code-1.1-Flash | 0.40 | the real cheap tier |
-| Gemini 3.7 Flash | 1.35 | promo pricing through 2026-12-31 |
-| Claude Sonnet 5 | 3.60 | |
-| GPT-5.4 | 5.00 | **more expensive than Sonnet 5** |
-| Claude Opus 5 | 9.00 | |
-| GPT-5.5 | 10.00 | **more expensive than Opus 5** |
-| GPT-6 Astra | 18.00 | |
+| MAI Code 2 Flash | 0.09 | the cheapest model in the catalogue |
+| Claude Haiku 5.5 | 0.18 | the cheap-role default |
+| GPT-6 Luna | 0.18 | same cost as Haiku 5.5, lower merit |
+| GPT-6.1 Terra | 1.80 | half Sonnet 5.5's list price |
+| Claude Sonnet 5.5 | 3.60 | |
+| GPT-6.1 Sol | 3.60 | |
+| GPT-5.4 | 5.00 | **more expensive than Sonnet 5.5** |
+| Claude Opus 5.5 | 7.20 | |
+| Claude Opus 5 | 9.00 | superseded by Opus 5.5 |
+| GPT-5.5 | 10.00 | **more expensive than Opus 5.5** |
 
 Two things worth knowing before you swap a Claude model out to save money:
 
-1. **Claude Sonnet 5 ($2/$10) is cheaper than GPT-5.4, GPT-5.5, GPT-5.6 Sol and
-   Gemini 3.5 Flash.** The familiar advice to avoid Sonnet was written against
-   Sonnet 4 at $3/$15. Substituting GPT-5.4 for Sonnet 5 raises the bill by ~40%.
-2. **Claude Opus 5 is cheaper than GPT-5.5 and GPT-6 Astra.** If the task needs a
-   frontier model, Opus 5 is the economical frontier choice.
+1. **Claude Sonnet 5.5 ($2/$10) is cheaper than GPT-5.4 and GPT-5.5.** Substituting
+   GPT-5.4 for Sonnet 5.5 raises the bill by about 40%.
+2. **Claude Opus 5.5 ($4/$20) is cheaper than GPT-5.5 ($5/$30) at higher merit.** If
+   the task needs a frontier model, Opus 5.5 is the economical choice.
 
-The genuinely cheap models are GPT-5.6 Luna, MAI-Code-1.1-Flash, GPT-5.4 nano and
-GPT-5 mini - all around $0.20 input. That is the tier worth routing bulk work to,
-and it is where this kit sends it.
+The genuinely cheap models are MAI Code 2 Flash, Claude Haiku 5.5 and GPT-6 Luna, at
+0.09 to 0.18 blended. That is the tier worth routing bulk work to, and it is where
+this kit sends it.
 
 ### The work preset
 
 If your employer asks that Anthropic models be reserved for work that needs them,
-build with `-Preset work`. Reviewing and reasoning keep Claude - that *is* the
-work that needs it - while `implement` and `write-prose` move to non-Anthropic
-models even where Sonnet 5 would have been cheaper:
+build with `-Preset work`. Review-critical and deep-reasoning keep Claude - that *is*
+the work that needs it. Plain review, triage and implement lead with GPT-6.1 Terra,
+the cheap roles with MAI Code 2 Flash or GPT-6 Luna, and Claude stays last in each
+chain as the fallback:
 
 ```powershell
 .\scripts\install.ps1 -Preset work
@@ -278,19 +294,20 @@ So record what you actually have. In VS Code, `Ctrl+Alt+.` shows the picker:
 ```powershell
 .\scripts\set-availability.ps1 -List     # what is recorded, and what each role resolves to
 .\scripts\set-availability.ps1 -Preset work -Mode allow `
-  -Models 'Claude Sonnet 5','Claude Haiku 4.5','GPT-5.6 Luna','Gemini 3.7 Flash'
+  -Models 'GPT-6.1 Terra','Claude Haiku 5.5','GPT-6 Luna'
 .\scripts\build.ps1 -Preset work
 ```
 
-The build then strips blocked models from every agent and tells you where it hurt:
+The build then strips blocked models from every agent and tells you where it hurt.
+With that list, the Opus roles have no reachable model, so this is the output:
 
 ```
-Availability: mode 'allow', 6 of 29 models reachable
+Availability: mode 'allow', 3 of 40 models reachable
 
 SUBSTITUTED - every preferred model for these roles is blocked:
-  role 'review' (quality-first)
-    wanted: Claude Opus 5, Claude Opus 4.8, Claude Opus 4.7, GPT-6 Astra
-    using:  Claude Sonnet 5 (merit 4)
+  role 'review-critical' (quality-first)
+    wanted: Claude Opus 5.5, Claude Sonnet 5.5, GPT-6.1 Sol
+    using:  GPT-6.1 Terra (merit 4)
 ```
 
 Substitution picks by the role's `cost_posture` - highest merit for
@@ -415,7 +432,8 @@ templates/
 hooks/
   fable-gate.ps1      PreToolUse hook: Fable only by grant or a Yes answer
   turn-budget.ps1     PostToolUse hook: tells a subagent its turn count near the limit
-  context-meter.ps1   UserPromptSubmit hook: tells the main session its context size
+  context-meter.ps1   UserPromptSubmit hook: tells the main session its context size and cost
+  finish-time.ps1     Stop hook: shows the user when a long reply finished and how long it took
 scripts/
   build.ps1           registry -> build/
   install.ps1         build/ -> Claude Code and Copilot

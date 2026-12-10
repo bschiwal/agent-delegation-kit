@@ -23,3 +23,6 @@ build/last-build.json
 # home by hand, cleaned up, and filed in docs/feedback/ there.
 docs/feedback/local/*
 !docs/feedback/local/README.md
+
+# Builder progress logs - per-machine working notes
+.claude/runs/

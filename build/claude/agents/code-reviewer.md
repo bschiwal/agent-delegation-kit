@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 description: 'Reviews a diff or branch for correctness bugs, broken edge cases and regressions. Use after writing or changing code, and before opening a PR. Read-only - it reports, it does not fix.'
-model: opus
+model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash, TodoWrite
 maxTurns: 20

@@ -45,11 +45,11 @@ Pick the agent from the dropdown, then **set the model picker yourself**, then
 type your request.
 
 **The agent you pick runs on the picker, not its profile.** Tested in VS Code
-1.139 (the Copilot harness, 2026-10-06): `triage-lead` was set to GPT-5.6 Terra
+1.139 (the Copilot harness, 2026-10-06): `triage-lead` was set to GPT-5.6 Terra (since retired)
 and ran on whatever the picker showed, and the picker does not change when you
 pick an agent - with a list or a single name in `model:`. **Agents it calls
 follow their own profiles**: in the same session `repo-scout` ran on GPT-6 Luna
-and `pbir-builder` on GPT-5.6 Terra, while the picker was on Gemini. So the
+and `pbir-builder` on GPT-5.6 Terra, while the picker was on Gemini (both models since retired). So the
 picker decides one agent's model - the one you talk to - and the profiles decide
 the rest, which is most of the work.
 
@@ -74,19 +74,43 @@ files are a full record of the session.
 Each agent declares its model as a **prioritised list**:
 
 ```yaml
-model: ['Claude Opus 5', 'Claude Opus 4.8', 'Claude Opus 4.7', 'GPT-6 Astra']
+model: ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'GPT-6.1 Sol']
 ```
 
 When an agent is called by another, VS Code reads the list and uses the first
 model available - tested in 1.139, where `pbir-builder` with
-`['GPT-5.6 Terra', 'Gemini 3.8 Flash']` ran on Terra. Falling through to a later
+`['GPT-5.6 Terra', 'Gemini 3.8 Flash']` (both since retired) ran on Terra. Falling through to a later
 entry when the first is blocked has not been tested in the harness yet; keeping
 `availability.local.json` current means the build already leaves blocked models
 out. This matters in a
 managed org: if your admin has disabled a model, the agent falls through to the
 next instead of failing. It also means the fallback order encodes intent - for
-review agents it is Claude first, all the way down, with GPT-6 Astra only as a
-last-resort backstop.
+review agents it is Claude first, with GPT-6.1 Terra or GPT-6.1 Sol as the
+non-Claude backstop.
+
+### Delegating from the main chat
+
+You don't have to pick `triage-lead` to get delegation. The VS Code subagent docs
+say the main agent can hand a bounded task to a custom agent when you name it -
+*"Ask repo-scout where `FooBar` is used."* - and that it can also choose to delegate
+without being asked. `triage-lead` is still the choice for a multi-step job that
+needs planning and routing.
+
+Caveats:
+
+- Delegation needs the subagent tool. If it never starts, check the chat tools
+  picker (Configure Tools). The docs state this for VS Code's local agent harness
+  (`Run Subagent`, `agent/runSubagent`). They don't say whether Copilot's own `task`
+  tool needs enabling, so check the picker first.
+- An agent with `disable-model-invocation: true` can't be invoked this way. The
+  default is `false`. `user-invocable: false` only hides the agent from the picker,
+  and `infer` is deprecated.
+- The kit's routing instructions file (`templates/model-routing.instructions.md`)
+  uses `applyTo: '**'`, which matches every file. The VS Code docs don't promise it
+  loads before any file is in play, so must-always-apply guidance belongs in
+  `.github/copilot-instructions.md` or `AGENTS.md`.
+- The docs don't say which model a Copilot subagent runs on. The agent's `model:`
+  list is a preference, not a guarantee.
 
 ## Power BI model agents
 
@@ -208,13 +232,13 @@ that needs it - and moves `implement` and `write-prose` onto Gemini and GPT mode
 
 Two things worth raising with whoever set that policy:
 
-1. **Claude Sonnet 5 is $2/$10 per 1M tokens - cheaper than GPT-5.4 ($2.50/$15),
-   GPT-5.5 ($5/$30) and GPT-5.6 Sol ($4/$20).** A rule phrased as "avoid Sonnet to
+1. **Claude Sonnet 5.5 is $2/$10 per 1M tokens - cheaper than GPT-5.4 ($2.50/$15)
+   and GPT-5.5 ($5/$30), and level with GPT-6.1 Sol ($2/$10).** A rule phrased as "avoid Sonnet to
    save money" was written against Sonnet 4 at $3/$15 and now increases spend
    against most of the GPT line.
-2. **Claude Opus 5 is $5/$25 - cheaper than GPT-5.5 and less than half GPT-6
-   Astra.** For work that genuinely needs a frontier model, Opus 5 is the
-   economical frontier choice.
+2. **Claude Opus 5.5 is $4/$20 - cheaper than GPT-5.5 ($5/$30), and less than half
+   GPT-6 Astra ($10/$50).** For work that genuinely needs a frontier model, Opus 5.5
+   is the economical frontier choice.
 
 The numbers are in [MODELS.md](MODELS.md), regenerated from GitHub's own pricing
 docs, if you need to show your work.

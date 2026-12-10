@@ -25,6 +25,8 @@ warns.
 | Change the main-session policy wrapper | `templates/claude-delegation.md` |
 | Change when a subagent may run on Fable | `templates/claude-delegation.md` (the rule) and `hooks/fable-gate.ps1` (the enforcement) - keep them in step |
 | Change when the main session is told to hand off | `$WarnAt` and `$StrongAt` at the top of `hooks/context-meter.ps1`, and the "One session per build pass" section of `templates/claude-delegation.md` |
+| Update model prices for the cost estimate | `$Prices` at the top of `hooks/context-meter.ps1` |
+| Change when the finish stamp shows | `$ShowAfterSeconds` at the top of `hooks/finish-time.ps1` |
 | Change the turn budget deadlines | `Get-BudgetFooter` in `scripts/build.ps1`. `hooks/turn-budget.ps1` reads the numbers from the footer's wording, so reword the footer only together with the hook's regexes |
 | Change Copilot's always-on model rules | `templates/model-routing.instructions.md` |
 | Change the auto-refresh schedule | `.github/workflows/refresh-models.yml` |
@@ -184,8 +186,8 @@ blocked path rather than trusting the unrestricted default:
 ```powershell
 # Simulate an org that blocks the whole premium tier
 .\scripts\set-availability.ps1 -Preset work -Mode allow `
-  -Models 'Claude Sonnet 5','Claude Haiku 4.5','GPT-5.6 Luna','Gemini 3.7 Flash'
-.\scripts\build.ps1 -Preset work     # must SUBSTITUTE review to Claude Sonnet 5, loudly
+  -Models 'GPT-6.1 Terra','Claude Haiku 5.5','GPT-6 Luna'
+.\scripts\build.ps1 -Preset work     # must SUBSTITUTE review-critical to GPT-6.1 Terra, loudly
 .\scripts\set-availability.ps1 -Preset work -Mode all   # reset
 ```
 

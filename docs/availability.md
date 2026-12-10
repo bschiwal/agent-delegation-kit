@@ -8,10 +8,10 @@ kit would otherwise prefer.
 That matters more than it sounds. A review agent declaring:
 
 ```yaml
-model: ['Claude Opus 5', 'Claude Opus 4.8', 'Claude Opus 4.7', 'GPT-6 Astra']
+model: ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'GPT-6.1 Sol']
 ```
 
-on an account where all four are blocked does not fail loudly. It falls through
+on an account where all three are blocked does not fail loudly. It falls through
 the whole list and the host substitutes something - quite possibly the cheapest
 model available, which is the opposite of what a reviewer should run on. You get a
 review that looks like a review and isn't.
@@ -29,7 +29,7 @@ Then record it:
 
 ```powershell
 .\scripts\set-availability.ps1 -Preset work -Mode allow `
-  -Models 'Claude Sonnet 5','Claude Haiku 4.5','GPT-5.3-Codex','GPT-5.6 Luna','Gemini 3.7 Flash'
+  -Models 'Claude Sonnet 5.5','Claude Haiku 5.5','GPT-6.1 Terra','GPT-6 Luna'
 ```
 
 For a long list, paste one name per line into a file instead - leading bullets and
@@ -78,7 +78,7 @@ survives, the build says so:
 
 ```
 First choice blocked - these roles fall back:
-  role 'review': blocked Claude Opus 5 -> now uses Claude Opus 4.8
+  role 'review-critical': blocked Claude Opus 5.5 -> now uses Claude Sonnet 5.5
 ```
 
 **An impossible role is substituted, loudly.** If the entire chain is blocked, the
@@ -93,9 +93,9 @@ list that resolves to nothing:
 
 ```
 SUBSTITUTED - every preferred model for these roles is blocked:
-  role 'review' (quality-first)
-    wanted: Claude Opus 5, Claude Opus 4.8, Claude Opus 4.7, GPT-6 Astra
-    using:  Claude Sonnet 5 (merit 4)
+  role 'review-critical' (quality-first)
+    wanted: Claude Opus 5.5, Claude Sonnet 5.5, GPT-6.1 Sol
+    using:  GPT-6.1 Terra (merit 4)
 ```
 
 Substitution is a safety net, not a fix. When you see it, add a model you can
@@ -116,16 +116,16 @@ What to do about it, in order of preference:
 1. **Check whether it's policy or plan.** If your admin disabled Opus rather than
    your plan excluding it, that's a conversation, not a constraint. The numbers in
    [MODELS.md](MODELS.md) come from GitHub's own docs and are worth showing:
-   Opus 5 at $5/$25 is cheaper than GPT-5.5 at $5/$30, so blocking Anthropic
+   Opus 5.5 at $4/$20 is cheaper than GPT-5.5 at $5/$30, so blocking Anthropic
    models does not automatically reduce spend.
 
-2. **Reorder the review roles to the best Claude model you do have.** If Sonnet 5
-   is available, that is your reviewer - merit 4.0, and cheaper than GPT-5.4.
+2. **Reorder the review roles to the best Claude model you do have.** If Sonnet 5.5
+   is available, that is your reviewer - merit 4.5, and cheaper than GPT-5.4.
    Make it explicit in `policy.json` instead of leaving it to substitution:
 
    ```json
    "review": {
-     "copilot": ["Claude Sonnet 5", "GPT-5.3-Codex"]
+     "copilot": ["Claude Sonnet 5.5", "GPT-6.1 Terra"]
    }
    ```
 

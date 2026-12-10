@@ -79,10 +79,16 @@ function Test-Available {
     return $true
 }
 
+# Retired models (models.json "retired") are gone from the picker. A chain that
+# still names one gets a pointed warning, and the model is dropped like any
+# unreachable model - from the chains, the substitution pool and the docs.
+$retiredModels = @{}
+foreach ($r in @($models.retired)) { if ($null -ne $r) { $retiredModels[$r.copilot_name] = $r.replaced_by } }
+
 # Models reachable under this preset, richest metadata first for substitution.
 $reachable = @()
 foreach ($m in $models.models) {
-    if ((Test-Available $m.copilot_name) -and ($m.agent_mode -ne $false)) { $reachable += $m }
+    if ((Test-Available $m.copilot_name) -and ($m.agent_mode -ne $false) -and -not $retiredModels.ContainsKey($m.copilot_name)) { $reachable += $m }
 }
 if ($reachable.Count -eq 0) {
     throw "No agent-capable models are available under preset '$Preset'. Check registry/availability.json."
@@ -559,7 +565,12 @@ foreach ($agent in $parsed) {
     if ($overrides.ContainsKey($meta.role)) { $preferred = [string[]]$overrides[$meta.role] }
 
     foreach ($cm in $preferred) {
-        if (-not $agentCapable.ContainsKey($cm)) {
+        if ($retiredModels.ContainsKey($cm)) {
+            $repl = $retiredModels[$cm]
+            if ($repl) { $hint = " - replaced by '$repl'" } else { $hint = '' }
+            $warnings += "$($meta.name): model '$cm' is retired$hint. Remove it from role '$($meta.role)' (or from policy.local.json)."
+        }
+        elseif (-not $agentCapable.ContainsKey($cm)) {
             $warnings += "$($meta.name): model '$cm' is not in registry/models.json - it may not exist in the picker."
         }
         elseif ($agentCapable[$cm] -eq $false) {
@@ -572,7 +583,7 @@ foreach ($agent in $parsed) {
     $copilotModels = @()
     $dropped = @()
     foreach ($cm in $preferred) {
-        if (Test-Available $cm) { $copilotModels += $cm } else { $dropped += $cm }
+        if ((Test-Available $cm) -and -not $retiredModels.ContainsKey($cm)) { $copilotModels += $cm } else { $dropped += $cm }
     }
 
     if ($copilotModels.Count -eq 0) {
@@ -651,7 +662,7 @@ if (Test-Path $templatePath) {
     foreach ($p in $policy.roles.PSObject.Properties) {
         $picks = [string[]]$p.Value.copilot
         if ($overrides.ContainsKey($p.Name)) { $picks = [string[]]$overrides[$p.Name] }
-        $picks = @($picks | Where-Object { Test-Available $_ })
+        $picks = @($picks | Where-Object { (Test-Available $_) -and -not $retiredModels.ContainsKey($_) })
         if ($picks.Count -eq 0) { continue }
         $routedNames += $picks
         $first = $picks[0]
@@ -757,8 +768,9 @@ $md += '| Role | Claude Code | Copilot (first choice) | Posture |'
 $md += '|---|---|---|---|'
 foreach ($p in $policy.roles.PSObject.Properties) {
     $r = $p.Value
-    $first = $r.copilot[0]
-    if ($overrides.ContainsKey($p.Name)) { $first = $overrides[$p.Name][0] }
+    $chain = [string[]]$r.copilot
+    if ($overrides.ContainsKey($p.Name)) { $chain = [string[]]$overrides[$p.Name] }
+    $first = @($chain | Where-Object { -not $retiredModels.ContainsKey($_) })[0]
     $md += "| $($p.Name) | $($r.claude.model) | $first | $($r.cost_posture) |"
 }
 $md += ''

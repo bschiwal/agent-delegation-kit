@@ -179,11 +179,21 @@ time on each call. `-Uninstall` removes the hook along with the Fable gate.
 The main session is the most expensive context in a build, and it can't see its
 own size. `-WithInstructions` also installs `hooks/context-meter.ps1`, a
 `UserPromptSubmit` hook. Each time you send a message, it reads the session
-transcript and adds one line to the session's context: the current context size
-and the total input read so far. The session uses those figures in its team
-line. Above about 100K the line also tells it to write the resume note and ask
-**Hand off?** at the next gate, and above about 150K it says so more firmly.
-The thresholds are at the top of the script.
+transcript and adds one line to the session's context: the current context size,
+the total input read so far, and an estimated cost in dollars with each kind of
+token at its own price (the price table is at the top of the script; update it
+when prices change). The session uses those figures in its team line. Above
+about 120K the line also reminds it of the hand-off conditions - the user away
+for over an hour, or a long pass ahead - and above about 200K it says so more
+firmly. The thresholds are at the top of the script.
+
+### Finish stamp hook
+
+`-WithInstructions` also installs `hooks/finish-time.ps1`, a `Stop` hook. When
+a reply in the main session took longer than a minute, it shows you a line such
+as `Finished 3:42:10 PM (started 3:18 PM, took 24m 05s)`, so you know when to
+stop a timer after stepping away. The model doesn't see the line. Change the
+one-minute threshold with `$ShowAfterSeconds` at the top of the script.
 
 **Why instructions rather than `"agent": "triage-lead"` in settings.** Setting an
 agent as the default main session replaces Claude Code's built-in system prompt,

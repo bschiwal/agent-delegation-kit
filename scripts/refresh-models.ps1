@@ -181,7 +181,7 @@ function Format-ModelsJson {
     [void]$sb.AppendLine(($srcLines -join ",`n"))
     [void]$sb.AppendLine('  ],')
 
-    foreach ($k in '_pricing_note', '_blended_formula', '_merit_note', '_agent_mode_note') {
+    foreach ($k in '_pricing_note', '_blended_formula', '_merit_note', '_agent_mode_note', '_retired_note') {
         [void]$sb.AppendLine("  ""$k"": $(Format-JsonString $Doc.$k),")
     }
 
@@ -205,6 +205,15 @@ function Format-ModelsJson {
         $modelLines += '    { ' + ($parts -join ', ') + ' }'
     }
     [void]$sb.AppendLine(($modelLines -join ",`n"))
+    [void]$sb.AppendLine('  ],')
+
+    [void]$sb.AppendLine('  "retired": [')
+    $retLines = @()
+    foreach ($r in @($Doc.retired)) {
+        if ($null -eq $r) { continue }
+        $retLines += "    { ""copilot_name"": $(Format-JsonString $r.copilot_name), ""retired_on"": $(Format-JsonString $r.retired_on), ""replaced_by"": $(Format-JsonString $r.replaced_by) }"
+    }
+    if ($retLines.Count -gt 0) { [void]$sb.AppendLine(($retLines -join ",`n")) }
     [void]$sb.AppendLine('  ],')
 
     [void]$sb.AppendLine('  "claude_code_models": [')
@@ -247,6 +256,18 @@ Write-Host "  parsed $($live.Count) models (Default tier) across $((($live | Sel
 # --- diff against the registry ----------------------------------------------
 
 $current = Get-Content $modelsPath -Raw | ConvertFrom-Json
+
+# Models listed under "retired" stay out of the catalogue even while GitHub's
+# pricing table still shows them - the docs lag the picker. Without this, -Apply
+# would re-add every retired model as NEW.
+$retiredNames = @()
+foreach ($r in @($current.retired)) { if ($null -ne $r) { $retiredNames += $r.copilot_name } }
+$retiredLive = @($live | Where-Object { $retiredNames -contains $_.Name })
+$live = @($live | Where-Object { $retiredNames -notcontains $_.Name })
+if ($retiredLive.Count -gt 0) {
+    Write-Host "  skipped $($retiredLive.Count) retired model(s) still in the docs: $(($retiredLive | ForEach-Object { $_.Name }) -join ', ')" -ForegroundColor DarkGray
+}
+
 $byName = @{}
 foreach ($m in $current.models) { $byName[$m.copilot_name] = $m }
 
@@ -268,7 +289,7 @@ foreach ($l in $live) {
 $liveNames = @()
 foreach ($l in $live) { $liveNames += $l.Name }
 foreach ($m in $current.models) {
-    if ($liveNames -notcontains $m.copilot_name) { $gone += $m.copilot_name }
+    if (($liveNames -notcontains $m.copilot_name) -and ($retiredNames -notcontains $m.copilot_name)) { $gone += $m.copilot_name }
 }
 
 # --- report ------------------------------------------------------------------
@@ -369,6 +390,7 @@ foreach ($l in ($live | Sort-Object Blended)) {
 
 # Keep registry entries the pricing table no longer lists, flagged rather than dropped.
 foreach ($m in $current.models) {
+    if ($retiredNames -contains $m.copilot_name) { continue }   # retired: drop from models[]
     if ($liveNames -notcontains $m.copilot_name) {
         $keep = [ordered]@{}
         foreach ($p in $m.PSObject.Properties) { $keep[$p.Name] = $p.Value }
@@ -385,7 +407,9 @@ $out = [ordered]@{
     _blended_formula   = $current._blended_formula
     _merit_note        = $current._merit_note
     _agent_mode_note   = $current._agent_mode_note
+    _retired_note      = $current._retired_note
     models             = $merged
+    retired            = @($current.retired)
     claude_code_models = $current.claude_code_models
 }
 

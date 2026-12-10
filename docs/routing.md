@@ -17,14 +17,17 @@ transaction open on the error path. A missed bug costs hours of debugging and
 sometimes a bad number in front of a client; the review that would have caught it
 costs cents.
 
-So every review role runs on Claude Opus 5, the highest merit score in the
-catalogue, and cost is not a consideration there.
+So the review roles split by what a miss costs. `review-critical` (numbers that
+reach a client, security-sensitive changes) and `deep-reasoning` run on Claude Opus
+5.5, the highest merit score in the catalogue. Plain code review (`review`) runs on
+Claude Sonnet 5.5, merit 4.5, at half Opus 5.5's list price. Sonnet is not the last
+word on a risky change: when a Sonnet review of one looks suspiciously clean or
+misses something, escalate that review to Opus 5.5 (`model: opus`, or pick it in
+the Copilot picker).
 
-The non-Claude fallback on a review role is GPT-6 Astra, which is the only other
-model rated equal on merit. It sits last, and it is an *availability* backstop,
-not a saving - it costs roughly twice what Opus 5 does. If GPT-6 Astra were
-clearly better than Opus 5 at finding bugs, it would be first; on the evidence of
-actually reading both models' review output, it is not.
+The non-Claude fallbacks are GPT-6.1 Terra on plain review, at half Sonnet's list
+price, and GPT-6.1 Sol (merit 4.75) on the Opus roles, at Sonnet's blended cost.
+Both are availability backstops, not savings.
 
 ### 2. Producing is where money leaks
 
@@ -42,33 +45,31 @@ Blended cost per 1M tokens, `0.8 x input + 0.2 x output`:
 
 | Model | Blended | Merit |
 |---|---:|---:|
-| GPT-5.6 Luna | 0.40 | 3.0 |
-| MAI-Code-1.1-Flash | 0.40 | 2.5 |
-| GPT-5.4 nano | 0.41 | 2.0 |
-| GPT-5 mini | 0.60 | 2.5 |
-| Gemini 3.7 Flash | 1.35 | 3.0 |
-| Claude Haiku 4.5 | 1.80 | 3.0 |
-| Grok 4.6 | 2.80 | 3.5 |
-| Claude Sonnet 5 | 3.60 | 4.0 |
-| GPT-5.6 Terra | 4.00 | 4.0 |
-| GPT-5.3-Codex | 4.20 | 4.0 |
+| MAI Code 2 Flash | 0.09 | 3.0 |
+| Claude Haiku 5.5 | 0.18 | 3.5 |
+| GPT-6 Luna | 0.18 | 3.0 |
+| MAI Code 2 | 0.90 | 3.5 |
+| GPT-6.1 Terra | 1.80 | 4.0 |
+| Gemini 4 Hydrogen | 2.70 | unscored (trial only) |
+| Claude Sonnet 5.5 | 3.60 | 4.5 |
+| GPT-6.1 Sol | 3.60 | 4.75 |
 | GPT-5.4 | 5.00 | 3.5 |
-| GPT-5.6 Sol | 7.20 | 4.5 |
+| Claude Opus 5.5 | 7.20 | 5.0 |
 | Claude Opus 5 | 9.00 | 5.0 |
 | GPT-5.5 | 10.00 | 4.0 |
-| GPT-6 Astra | 18.00 | 5.0 |
 
 Read that table before assuming which vendor is the cheap one:
 
-- **Claude Sonnet 5 (3.60) is cheaper than GPT-5.4 (5.00), GPT-5.5 (10.00),
-  GPT-5.6 Sol (7.20) and Gemini 3.5 Flash (3.00 at lower merit).** A rule that
+- **Claude Sonnet 5.5 (3.60) is cheaper than GPT-5.4 (5.00) and GPT-5.5 (10.00),
+  and level with GPT-6.1 Sol (3.60), which has the higher merit.** A rule that
   says "use GPT instead of Sonnet to save money" makes the bill go *up* against
   most of the GPT line.
-- **Claude Opus 5 (9.00) is cheaper than GPT-5.5 (10.00) and GPT-6 Astra
-  (18.00)**, at equal or higher merit than both.
-- The actual cheap tier is around $0.20 input: GPT-5.6 Luna,
-  MAI-Code-1.1-Flash, GPT-5.4 nano, GPT-5 mini. Those are the models worth
-  routing bulk work to, and the kit does.
+- **Claude Opus 5.5 (7.20) is cheaper than Opus 5 (9.00) at the same merit, and
+  cheaper than GPT-5.5 (10.00) at higher merit.**
+- The cheap tier is 0.09 to 0.18 blended: MAI Code 2 Flash, Claude Haiku 5.5 and
+  GPT-6 Luna. Haiku 5.5 and GPT-6 Luna cost the same, and Haiku 5.5 has the higher
+  merit, so it leads the cheap roles. Those are the models worth routing bulk work
+  to, and the kit does.
 
 Why blend at 0.8/0.2 rather than quote the headline output price? Because an agent
 turn is dominated by input - the system prompt, the file contents, the tool
@@ -82,10 +83,23 @@ paragraph. Ranking by output price alone badly misprices models like GPT-5.3-Cod
 Some models are both worse and pricier than an alternative. These are flagged in
 `registry/models.json` and should never appear in a role:
 
-- **Claude Sonnet 4.6** ($3/$15) - Sonnet 5 is better and cheaper.
+- **Claude Sonnet 4.6** ($3/$15) - Sonnet 5.5 is better and cheaper.
+- **Claude Haiku 4.5** - Haiku 5.5 is better at a tenth of the price.
+- **Claude Opus 4.8** - Opus 5.5 is better and cheaper.
 - **Gemini 3.5 Flash** ($1.50/$9) - 3.6 and 3.7 are better and cheaper.
-- **GPT-5.5** (10.00) - costs more than Opus 5 at lower merit.
-- **Grok 4.5** - superseded by 4.6 at identical price.
+- **GPT-5.5** (10.00) - costs more than Opus 5.5 at lower merit.
+- **Grok 4.5** - superseded by 4.7 at identical price.
+
+Retired models (GPT-5.6 Luna, MAI-Code-1.1-Flash, Gemini 3.8 Flash, Gemini 4 Argon,
+Claude Sonnet 5 and GPT-5.6 Terra) are listed under `retired` in `models.json`. No
+chain, substitution or generated doc may name them.
+
+#### Claude first when they are close
+
+When a Claude model and a non-Claude model cost about the same, the Claude model
+leads the chain and the other is the first fallback. The reason is the owner's
+preference for Claude output, which `policy.json` states. Gemini 4 Hydrogen is
+trial-only: it is unscored, so substitution never picks it, and it is in no chain.
 
 ### 4. Cost is turns times context
 
@@ -196,6 +210,9 @@ Move a role up a tier when:
   this, not that it needs a third try.
 - The task turns out to need judgement you did not anticipate - an ambiguous spec,
   a design decision buried in what looked like a mechanical change.
+- A Sonnet 5.5 code review of a risky change looks suspiciously clean, or misses
+  something a later check finds. Escalate that one review to Opus 5.5 (`model:
+  opus`, or pick Opus in the Copilot picker), and keep plain review on Sonnet.
 - A human is blocked waiting on the answer. Latency has a cost that does not
   appear in the price table. (This is the only honest use for
   `Claude Opus 4.8 (fast mode)`, which is twice the price of plain Opus 4.8 and

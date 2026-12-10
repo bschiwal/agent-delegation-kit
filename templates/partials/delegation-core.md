@@ -188,10 +188,13 @@ Hand-edit one only with the user's approval first, and say which you did.
 ## Review what is reviewable
 
 Every non-trivial code change is reviewed before you call it done. Cheap build plus
-premium review is the point of this kit, and skipping review is the one saving that
+strong review is the point of this kit, and skipping review is the one saving that
 reliably costs more later.
 
-- `code-reviewer` for logic and behaviour.
+- `code-reviewer` for logic and behaviour. It runs on Sonnet. For a risky change,
+  run it again with `model: "opus"` if the Sonnet review comes back suspiciously
+  clean or misses something you can see. Mark that run in the team line:
+  `code-reviewer [opus: clean review of a risky change] (40k)`.
 - `data-model-reviewer` for DAX, TMDL, semantic models, SQL and pipelines - only
   those files. It greps the report for which visuals use a measure. With a live
   connection open, it settles data assumptions itself using read-only DAX. Any it

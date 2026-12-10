@@ -14,15 +14,15 @@ Regenerate from `registry/policy.json`; do not hand-edit this file.
 <!-- BEGIN:routing-table -->
 | Kind of work | Model |
 |---|---|
-| Correctness, security and architecture review. Judgement work where a missed bug costs more than the tokens. | **Claude Opus 5.5** (fall back: Claude Opus 5, Claude Opus 4.8, GPT-6 Astra) |
-| Review where a miss is costly: numbers that reach a client or decision-maker, security-sensitive changes. | **Claude Opus 5.5** (fall back: Claude Opus 5, Claude Opus 4.8, GPT-6 Astra) |
-| Planning, architecture design, tricky debugging, ambiguous tradeoffs. | **Claude Opus 5.5** (fall back: Claude Opus 5, GPT-6 Sol) |
-| Front door for a request: classify it, route each part to a specialist agent, sequence the handoffs, merge the results. | **Claude Sonnet 5** (fall back: GPT-6 Sol, Gemini 3.7 Flash) |
-| Write real code against a clear spec. Needs competence, not brilliance. | **Claude Sonnet 5** (fall back: GPT-6 Sol, Gemini 3.7 Flash) |
-| Mechanical, verifiable changes - renames, import fixes, formatting, codemods, boilerplate. | **GPT-6 Luna** (fall back: MAI-Code-1.1-Flash, Gemini 3.7 Flash) |
-| Locate code, trace usages, answer where-is questions. Read-only reconnaissance. | **GPT-6 Luna** (fall back: Gemini 3.7 Flash, MAI-Code-1.1-Flash) |
-| Condense logs, diffs, docs, meeting notes, test output into something a human or a premium agent can read. | **GPT-6 Luna** (fall back: GPT-5.6 Luna, Gemini 3.7 Flash) |
-| Docs, READMEs, commit messages, PR descriptions, changelogs. | **GPT-6 Luna** (fall back: Gemini 3.7 Flash, Claude Haiku 4.5) |
+| Correctness and behaviour review of an ordinary code change. Judgement work, but bounded: the reviewer reads a diff, not a design. | **Claude Sonnet 5.5** (fall back: GPT-6.1 Terra) |
+| Review where a miss is costly: numbers that reach a client or decision-maker, security-sensitive changes. | **Claude Opus 5.5** (fall back: Claude Sonnet 5.5, GPT-6.1 Sol) |
+| Architecture design, tricky debugging, ambiguous tradeoffs. | **Claude Opus 5.5** (fall back: Claude Sonnet 5.5, GPT-6.1 Sol) |
+| Front door for a request: classify it, plan the steps, route each part to a specialist agent, sequence the handoffs, merge the results. | **Claude Sonnet 5.5** (fall back: GPT-6.1 Terra) |
+| Write real code against a clear spec. Needs competence, not brilliance. | **Claude Sonnet 5.5** (fall back: GPT-6.1 Terra) |
+| Mechanical, verifiable changes - renames, import fixes, formatting, codemods, boilerplate. | **Claude Haiku 5.5** (fall back: MAI Code 2 Flash, GPT-6 Luna) |
+| Locate code, trace usages, answer where-is questions. Read-only reconnaissance. | **Claude Haiku 5.5** (fall back: MAI Code 2 Flash, GPT-6 Luna) |
+| Condense logs, diffs, docs, meeting notes, test output into something a human or a premium agent can read. | **Claude Haiku 5.5** (fall back: MAI Code 2 Flash, GPT-6 Luna) |
+| Docs, READMEs, commit messages, PR descriptions, changelogs. | **Claude Haiku 5.5** (fall back: MAI Code 2 Flash, GPT-6 Luna) |
 <!-- END:routing-table -->
 
 Reviewing and reasoning stay on Claude deliberately - a missed bug costs far more
@@ -35,23 +35,20 @@ there. Everything else runs on the cheapest model that can finish the job.
 List price per 1M tokens, blended as `0.8 x input + 0.2 x output` (agent turns
 are input-heavy). Real billing can differ from list price - measure yours:
 
+- MAI Code 2 Flash - **0.09**
 - GPT-6 Luna - **0.18**
-- MAI-Code-1.1-Flash - **0.40**
-- GPT-5.6 Luna - **0.40**
-- Gemini 3.7 Flash - **1.35**
-- Claude Haiku 4.5 - **1.80**
-- Claude Sonnet 5 - **3.60**
-- GPT-6 Sol - **3.60**
+- Claude Haiku 5.5 - **0.18**
+- GPT-6.1 Terra - **1.80**
+- Claude Sonnet 5.5 - **3.60**
+- GPT-6.1 Sol - **3.60**
 - Claude Opus 5.5 - **7.20**
-- Claude Opus 5 - **9.00**
-- Claude Opus 4.8 - **9.00**
-- GPT-6 Astra - **18.00**
 <!-- END:cost-list -->
 
 <!-- BEGIN:cost-notes -->
-- At list price, Claude Sonnet 5 ($2/$10) undercuts GPT-5.4, GPT-5.5 and GPT-5.6 Sol, and Claude Opus 5.5 undercuts Opus 5, GPT-5.5 and GPT-6 Astra - so swapping a Claude model for one of those can raise the bill.
-- Real billing can rank models differently from list price: a model that writes less or reads less context per task costs less in practice. Where you have billing data, supply measured figures through registry/policy.local.json and route on those.
-- Never pick a model that is both worse and pricier than an alternative - models.json flags the dominated ones.
+- At list price, Claude Haiku 5.5 and GPT-6 Luna tie (blended 0.18), MAI Code 2 Flash is cheapest (0.09), and GPT-6.1 Terra (1.80) is half the price of Claude Sonnet 5.5 (3.60). Claude Opus 5.5 (7.20) is twice Sonnet 5.5 - keep it for review where a miss is costly, and deep reasoning.
+- Real billing can rank models differently from list price: a model that writes less or reads less context per task costs less in practice. Where you have billing data, supply observed relative cost multipliers through registry/policy.local.json and route on those.
+- Plain code review runs on Sonnet 5.5. Escalate a review to Opus 5.5 when the change is risky and the Sonnet review looks suspiciously clean or misses something.
+- Never pick a model that is both worse and pricier than an alternative, or one listed as retired in models.json.
 <!-- END:cost-notes -->
 
 ## Fewer tokens beats a cheaper model

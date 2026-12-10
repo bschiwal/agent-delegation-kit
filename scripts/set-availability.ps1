@@ -33,7 +33,7 @@
 
 .EXAMPLE
   .\scripts\set-availability.ps1 -List
-  .\scripts\set-availability.ps1 -Preset work -Mode allow -Models 'Claude Sonnet 5','GPT-5.6 Luna','Gemini 3.7 Flash'
+  .\scripts\set-availability.ps1 -Preset work -Mode allow -Models 'Claude Sonnet 5.5','Claude Haiku 5.5','GPT-6 Luna'
   .\scripts\set-availability.ps1 -Preset work -Mode allow -FromFile .\my-picker-list.txt
   .\scripts\set-availability.ps1 -Preset work -Mode all
 #>
@@ -71,7 +71,7 @@ function Format-JsonString {
 }
 
 function Get-Normalized {
-    # Fold case, punctuation and spacing so 'GPT-5.6 Luna', 'gpt 5.6 luna' and
+    # Fold case, punctuation and spacing so 'GPT-6 Luna', 'gpt 6 luna' and
     # 'GPT5.6Luna' all match the same catalogue entry.
     param([string]$Name)
     return (($Name -replace '[^A-Za-z0-9.]', '').ToLower())
